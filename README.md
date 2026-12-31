@@ -10,9 +10,9 @@ The app runs locally on Linux, Windows and macOS without collecting telemetry. S
 
 ## Download and run
 
-**Windows 10 and 11** · Download [stalker-search.exe](https://github.com/Venky7514/Stalker-Search/releases/download/v1.3.0/stalker-search.exe) and double click it.
+**Windows 10 and 11** · Download [stalker-search.exe](https://github.com/Venky7514/Stalker-Search/releases/latest/download/stalker-search.exe) and double click it.
 
-**Linux x64** · Download [stalker-search-linux-x86_64](https://github.com/Venky7514/Stalker-Search/releases/download/v1.3.0/stalker-search-linux-x86_64). Open a terminal in the download folder and run these commands. You do not need Rust.
+**Linux x64** · Download [stalker-search-linux-x86_64](https://github.com/Venky7514/Stalker-Search/releases/latest/download/stalker-search-linux-x86_64). Open a terminal in the download folder and run these commands. You do not need Rust.
 
 ```sh
 chmod +x stalker-search-linux-x86_64
@@ -66,17 +66,17 @@ GitHub, GitLab, Stack Exchange (Stack Overflow), npm, crates.io, Docker Hub, Hac
 
 ## Add Google searches
 
-Install [Stalker Search Companion 1.4.6](https://addons.mozilla.org/en-US/firefox/addon/stalker-search-companion/) in Firefox 140 or newer, or a compatible browser such as LibreWolf, Zen, Floorp, Waterfox or Mullvad Browser.
+Install [Stalker Search Companion](https://addons.mozilla.org/en-US/firefox/addon/stalker-search-companion/) in Firefox 140 or newer, or a compatible browser such as LibreWolf, Zen, Floorp, Waterfox or Mullvad Browser.
 
 1. Open **Pair Firefox** in the dashboard. Select **Generate code**, then **Copy code**.
-2. Open the companion in a regular Firefox window, paste the private code and select **Save code**.
-3. Keep only the browser with the companion open. Select **Open Google Search (Faster)** or **Incognito Search (Private)** and click **Search Footprint**.
+2. Open the companion in a regular Firefox window. Check that the port matches the dashboard, paste the private code and select **Save code**.
+3. Keep only the browser with the companion open. Select **Open Google Search** or **Incognito Search (Private)** and click **Search Footprint**.
 
 Pair once. If you reinstall the extension or switch profiles, select **Pair Firefox** → **Replace code** and save the new code. The old code stops working for all profiles.
 
 For private Google searches, open `about:addons`, select **Stalker Search Companion** and allow **Run in Private Windows**. Private browsing does not make searches anonymous. Background requests still run outside the private window.
 
-The app opens up to seven Google tabs. Select **Skip this tab** if you see a CAPTCHA or close any tab asking you to sign in. Other tabs can finish. The report shows which searches ran in the background.
+With app 1.3.1 and Companion 1.4.7, the popup verifies the code and each Google tab respects the **Pages** limit. The app opens up to seven Google tabs. Select **Skip this tab** if you see a CAPTCHA or close any tab asking you to sign in. Other tabs can finish. The report shows which searches ran in the background.
 
 ## Scan from a terminal
 

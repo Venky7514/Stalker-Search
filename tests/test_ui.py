@@ -57,6 +57,14 @@ class UiServerTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_scan_options_explain_limits_and_privacy(self):
+        _, html = self.request('GET', '/')
+        self.assertIn('Google may ask you to complete a CAPTCHA', html)
+        self.assertIn('selected page limit per query', html)
+        self.assertIn('still visible to Google', html)
+        self.assertNotIn('avoid CAPTCHAs', html)
+        self.assertNotIn('zero local history', html)
+
     @unittest.skipIf(os.name == 'nt', 'Uses a temporary Unix home folder')
     def test_cleanup_distinguishes_missing_removed_and_failed(self):
         with tempfile.TemporaryDirectory() as folder:

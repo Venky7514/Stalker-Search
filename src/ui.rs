@@ -137,7 +137,7 @@ pub async fn run_ui_server(port: u16, auto_open: bool) -> Result<()> {
     println!(
         "  {} {}",
         style("Privacy  :").dim(),
-        style("127.0.0.1 Loopback Only · Zero Disk History · Zero Telemetry").dim()
+        style("127.0.0.1 Loopback Only · Zero Telemetry").dim()
     );
     println!(
         "{}",
@@ -1542,8 +1542,8 @@ const INDEX_HTML: &str = r#"<!DOCTYPE html>
               <div class="radio-card">
                 <input type="radio" id="mode-open-google" name="browser_mode" value="open_google" checked>
                 <label for="mode-open-google">
-                  <span class="radio-title">Open Google Search (Faster)</span>
-                  <span class="radio-sub">Uses your active browser window to avoid CAPTCHAs and scans all Google result pages.</span>
+                  <span class="radio-title">Open Google Search</span>
+                  <span class="radio-sub">Checks up to the selected page limit per query. Google may ask you to complete a CAPTCHA.</span>
                 </label>
               </div>
 
@@ -1551,7 +1551,7 @@ const INDEX_HTML: &str = r#"<!DOCTYPE html>
                 <input type="radio" id="mode-incognito" name="browser_mode" value="incognito">
                 <label for="mode-incognito">
                   <span class="radio-title">Incognito Search (Private)</span>
-                  <span class="radio-sub">Launches Google searches in a Private / Incognito browser window with zero local history.</span>
+                  <span class="radio-sub">Opens Google tabs in a private window. Searches are still visible to Google.</span>
                 </label>
               </div>
 
@@ -1559,7 +1559,7 @@ const INDEX_HTML: &str = r#"<!DOCTYPE html>
                 <input type="radio" id="mode-background" name="browser_mode" value="none">
                 <label for="mode-background">
                   <span class="radio-title">Background APIs Only</span>
-                  <span class="radio-sub">Queries public profiles, code, research, news, and calendar sources without opening tabs.</span>
+                  <span class="radio-sub">Checks public sources and searches the web without opening tabs or using the extension.</span>
                 </label>
               </div>
             </div>
@@ -1586,7 +1586,7 @@ const INDEX_HTML: &str = r#"<!DOCTYPE html>
                 <select id="pages" name="pages" style="width:auto;min-height:34px;padding:0.25rem 0.6rem;font-size:0.8rem;">
                   <option value="3">3 Pages</option>
                   <option value="5">5 Pages</option>
-                  <option value="10" selected>All Pages (Up to 10)</option>
+                  <option value="10" selected>10 Pages</option>
                 </select>
               </div>
             </div>
@@ -2180,15 +2180,12 @@ const INDEX_HTML: &str = r#"<!DOCTYPE html>
         statusStopBtn.disabled = false;
         statusStopBtn.textContent = 'Stop Search';
         statusBar.classList.add('active');
-        if (browserMode === 'open_google') {
-          statusText.textContent =
-            'Opening Google tabs. Close any tab asking you to sign in. Other tabs can continue.';
-        } else if (browserMode === 'incognito') {
+        if (browserMode === 'open_google' || browserMode === 'incognito') {
           statusText.textContent =
             'Opening Google tabs. Close any tab asking you to sign in. Other tabs can continue.';
         } else {
           statusText.textContent =
-            'Scanning public sources and web dorks in background...';
+            'Checking public sources and searching the web…';
         }
 
         const scanStartedAt = Date.now();
