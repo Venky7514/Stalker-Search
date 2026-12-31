@@ -30,6 +30,34 @@ def stop(process):
     process.wait(timeout=5)
 
 
+def check_report_cleanup(driver, wait):
+    js = driver.execute_script
+    js("""
+      window.originalFetch = window.fetch;
+      window.fetch = (url, options) => url !== '/api/scan' ? originalFetch(url, options) :
+        Promise.resolve(new Response(JSON.stringify(window.fixture), {status: fixture.error ? 400 : 200}));
+      window.sample = {target_label:'Fixture A', raw_hits_count:0, findings:[],
+        provider_warnings:['Fixture warning'], manual_searches:[['Reddit','Fixture query']],
+        summary:{total:0, high_risk:0, medium_risk:0, low_risk:0,
+          discovered_emails:['fixture@example.test'], discovered_phones:[], public_calendars:[], profiles:[]}};
+      window.runFixture = data => {
+        window.fixture = data;
+        document.getElementById('full-name').value = 'Test';
+        document.querySelector('[name=browser_mode][value=none]').click();
+        document.getElementById('scan-form').requestSubmit();
+      };
+      runFixture(sample);
+    """)
+    visible = "return !document.getElementById('results-section').hidden"
+    wait.until(lambda _: js(visible))
+    js("runFixture({error:'Second scan failed'})")
+    wait.until(lambda _: js("return document.querySelector('.identity-alert.visible') !== null"))
+    assert not js(visible)
+    assert not js("return document.getElementById('results-section').textContent.includes('Fixture')")
+    print('PASS: failed scan removes the previous report')
+    js("window.fetch=window.originalFetch; delete window.sample; delete window.fixture; delete window.runFixture")
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='companion-smoke-') as temporary:
         temporary = Path(temporary)
@@ -74,7 +102,7 @@ def main():
         with socket.socket() as reservation:
             reservation.bind(('127.0.0.1', 0))
             port = reservation.getsockname()[1]
-        env = dict(os.environ, STALKER_SEARCH_CONFIG=str(temporary/'config.toml'))
+        env = dict(os.environ, HOME=str(temporary), STALKER_SEARCH_CONFIG=str(temporary/'config.toml'))
         subprocess.run([str(ROOT/'target/debug/stalker-search'), 'pair'], env=env,
                        check=True, stdout=subprocess.DEVNULL)
         key = (temporary/'companion.key').read_text()
@@ -105,6 +133,7 @@ def main():
             assert status['companion_connected']
             print('PASS: authenticated heartbeat on custom UI port', flush=True)
 
+            check_report_cleanup(driver, wait)
             cli = subprocess.Popen([str(ROOT/'target/debug/stalker-search'), 'scan', '--name',
                                     'Synthetic Test Person', '--listen', '--listen-timeout', '120'], env=env,
                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)

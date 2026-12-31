@@ -1817,6 +1817,7 @@ const INDEX_HTML: &str = r#"<!DOCTYPE html>
       const findingsTbody = document.getElementById('findings-tbody');
       const filterInput = document.getElementById('table-filter-input');
 
+      const defaultIdentityMessage = identityAlert.textContent.trim();
       let currentReportData = null;
       let activeRiskFilter = 'ALL';
       let isScanningNow = false;
@@ -2064,6 +2065,19 @@ const INDEX_HTML: &str = r#"<!DOCTYPE html>
         });
       });
 
+      function clearReport() {
+        currentReportData = null;
+        resultsSection.hidden = true;
+        filterInput.value = '';
+        activeRiskFilter = 'ALL';
+        resultsSection.querySelectorAll('.pill-btn').forEach(btn =>
+          btn.setAttribute('aria-pressed', String(btn.dataset.filter === 'ALL')));
+        resultsSection.querySelectorAll('#results-subtitle, ul, tbody').forEach(node => node.replaceChildren());
+        resultsSection.querySelectorAll('.stat-value').forEach(node => node.textContent = '0');
+        document.getElementById('manual-searches').open = false;
+        identityAlert.textContent = defaultIdentityMessage;
+      }
+
       form.addEventListener('reset', () => {
         identityAlert.classList.remove('visible');
         emailScopeManuallySet = false;
@@ -2094,6 +2108,8 @@ const INDEX_HTML: &str = r#"<!DOCTYPE html>
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
 
+        if (isScanningNow || submitBtn.disabled) return;
+        clearReport();
         if (!hasAtLeastOneIdentifier()) {
           identityAlert.classList.add('visible');
           nameInput.classList.add('user-invalid-fallback');
@@ -2210,6 +2226,7 @@ const INDEX_HTML: &str = r#"<!DOCTYPE html>
           currentReportData = data;
           renderReport(data);
         } catch (_) {
+          clearReport();
           identityAlert.textContent = 'Could not reach local scan server.';
           identityAlert.classList.add('visible');
         } finally {
