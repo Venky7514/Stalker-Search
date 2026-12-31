@@ -20,6 +20,7 @@ pub const DEFAULT_COMPANION_PORT: u16 = 60067;
 pub struct BridgeSession {
     queries: Arc<Vec<(String, String)>>,
     key: ring::hmac::Key,
+    page_limit: usize,
 }
 
 impl BridgeSession {
@@ -29,6 +30,7 @@ impl BridgeSession {
 
     pub fn with_key(queries: impl IntoIterator<Item = String>, key: &str) -> Self {
         Self {
+            page_limit: 10,
             key: ring::hmac::Key::new(ring::hmac::HMAC_SHA256, key.as_bytes()),
             queries: Arc::new(
                 queries
@@ -37,6 +39,11 @@ impl BridgeSession {
                     .collect(),
             ),
         }
+    }
+
+    pub fn with_page_limit(mut self, pages: usize) -> Self {
+        self.page_limit = pages.clamp(1, 10);
+        self
     }
 
     pub fn google_urls(&self) -> Vec<String> {
@@ -367,7 +374,13 @@ async fn handle_bridge_connection(
             return;
         }
         let _ = tx.send(BridgeEvent::Ping).await;
-        write_plain_response(&mut socket, "stalker_pong").await;
+        // Preserve the ping body for older companions.
+        let reply = format!(
+            "HTTP/1.1 200 OK\r\nX-Stalker-Pages: {}\r\nCache-Control: no-store\r\n\
+             Connection: close\r\nContent-Length: 12\r\n\r\nstalker_pong",
+            session.page_limit
+        );
+        let _ = socket.write_all(reply.as_bytes()).await;
         return;
     }
 
@@ -745,7 +758,7 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         let tab_count = 11usize;
 
-        let session = BridgeSession::new((0..tab_count).map(|i| format!("q{i}")));
+        let session = BridgeSession::new((0..tab_count).map(|i| format!("q{i}"))).with_page_limit(5);
         let tokens: Vec<String> = session
             .queries
             .iter()
@@ -768,7 +781,8 @@ mod tests {
                 let mut r1 = String::new();
                 s1.read_to_string(&mut r1).await.unwrap();
                 assert!(r1.contains("Connection: close"));
-                assert!(r1.contains("stalker_pong"));
+                assert!(r1.ends_with("stalker_pong"));
+                assert!(r1.contains("X-Stalker-Pages: 5"));
 
                 // 2. Status
                 let status_body = r#"{"status":"crawling","message":"Page 1","page":1,"hits":1}"#;

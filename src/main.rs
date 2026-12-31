@@ -400,7 +400,7 @@ async fn run() -> Result<()> {
                 .take(MAX_BROWSER_DORK_TABS)
                 .map(|d| d.query.clone());
             let session = if listen {
-                BridgeSession::with_key(queries, &crate::security::pairing_key()?)
+                BridgeSession::with_key(queries, &crate::security::pairing_key()?).with_page_limit(pages)
             } else {
                 BridgeSession::new(queries)
             };

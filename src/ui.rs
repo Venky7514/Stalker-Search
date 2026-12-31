@@ -445,7 +445,7 @@ async fn execute_ui_scan_inner(req: UiScanRequest) -> Result<UiScanResponse> {
         .take(MAX_BROWSER_DORK_TABS)
         .map(|d| d.query.clone());
     let session = if companion_listener.is_some() {
-        BridgeSession::with_key(queries, &crate::security::pairing_key()?)
+        BridgeSession::with_key(queries, &crate::security::pairing_key()?).with_page_limit(req.pages)
     } else {
         BridgeSession::new(queries)
     };

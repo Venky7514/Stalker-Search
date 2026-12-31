@@ -12,6 +12,7 @@ import ssl
 import subprocess
 import tempfile
 import threading
+import urllib.parse
 from pathlib import Path
 
 from selenium import webdriver
@@ -21,7 +22,7 @@ from selenium.webdriver.support.ui import WebDriverWait
 ROOT = Path(__file__).resolve().parents[1]
 HTML = b'''<!doctype html><title>Search fixture</title><div id="search"><div id="rso">
 <div><a href="https://example.test/profile"><h3>Synthetic Test Person</h3></a>
-<p>Synthetic Test Person public profile fixture.</p></div></div></div>'''
+<p>Synthetic Test Person public profile fixture.</p></div></div></div><a id="pnnext" href="/search?q=fixture&amp;start=10">Next</a>'''
 
 
 def stop(process):
@@ -87,6 +88,8 @@ def main():
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.load_cert_chain(temporary/'cert.pem', temporary/'key.pem')
 
+        offsets = []
+
         class Proxy(socketserver.BaseRequestHandler):
             def handle(self):
                 try:
@@ -107,8 +110,14 @@ def main():
                             if not part:
                                 return
                             request += part
+                        query = urllib.parse.urlsplit(request.splitlines()[0].split()[1].decode()).query
+                        offset = int(urllib.parse.parse_qs(query).get('start', ['0'])[0])
+                        if offset:
+                            offsets.append(offset)
+                        page = HTML.replace(b'start=10', f'start={offset + 10}'.encode())
+                        page = page.replace(b'example.test/profile', f'example.test/profile{offset}'.encode())
                         stream.sendall(b'HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: '
-                                       + str(len(HTML)).encode() + b'\r\n\r\n' + HTML)
+                                       + str(len(page)).encode() + b'\r\n\r\n' + page)
                 except (OSError, ssl.SSLError):
                     pass
 
@@ -153,7 +162,7 @@ def main():
 
             check_report_cleanup(driver, wait)
             cli = subprocess.Popen([str(ROOT/'target/debug/stalker-search'), 'scan', '--name',
-                                    'Synthetic Test Person', '--listen', '--listen-timeout', '120'], env=env,
+                                    'Synthetic Test Person', '--pages', '3', '--listen', '--listen-timeout', '120'], env=env,
                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
             lines = queue.Queue()
             threading.Thread(target=lambda: [lines.put(line) for line in cli.stdout], daemon=True).start()
@@ -169,13 +178,15 @@ def main():
             owned = driver.current_window_handle
             driver.get(scan_url)
             wait.until(lambda d: owned not in d.window_handles)
+            assert offsets == [10, 20], f'Unexpected pagination offsets: {offsets}'
+            print('PASS: stopped at three pages with a fourth page available')
             assert ordinary in driver.window_handles
             driver.switch_to.window(ordinary)
             assert not driver.find_elements('id', 'stalker-companion-banner')
             print('PASS: owned scan tab syncs and closes; ordinary search stays untouched', flush=True)
             found_feed = False
             while not found_feed:
-                found_feed = 'received 1 Google results' in lines.get(timeout=10)
+                found_feed = 'received 3 Google results' in lines.get(timeout=10)
             print('PASS: Rust bridge received the fixture result', flush=True)
             stop(cli)
             cli = None

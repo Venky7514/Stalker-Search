@@ -6,7 +6,6 @@
 // Zero cookies, credentials, or external telemetry are ever read or transmitted.
 
 (function () {
-  const MAX_GOOGLE_PAGES = 10;
   const MAX_NAV_FALLBACK_PAGES = 5;
   const api = typeof browser !== "undefined" ? browser : chrome;
 
@@ -609,7 +608,7 @@
     return { hits, interstitial: false, noResults: isExplicitNoResultsPage(document) };
   }
 
-  async function crawlFromCurrentTab(startPageNum) {
+  async function crawlFromCurrentTab(startPageNum, pageLimit) {
     const seenUrls = new Set();
     const visitedUrls = [window.location.href];
     const allResults = [];
@@ -654,7 +653,7 @@
 
     allResults.push(...firstHits);
 
-    let nextUrl = findNextPageUrl(currentDoc, pageNum, firstHits.length);
+    let nextUrl = pageNum < pageLimit ? findNextPageUrl(currentDoc, pageNum, firstHits.length) : null;
 
     if (allResults.length === 0 && !nextUrl) {
       return {
@@ -701,7 +700,7 @@
     let pagesScannedHere = 1;
     let stoppedByUser = false;
 
-    while (nextUrl && pageNum < MAX_GOOGLE_PAGES) {
+    while (nextUrl && pageNum < pageLimit) {
       const candidateNextUrl = nextUrl;
       const candidatePage = pageNum + 1;
 
@@ -852,7 +851,7 @@
     if (requiresSignIn(document) || isCaptchaOrVerifyPage(document)) {
       return handleVerification();
     }
-    const res = await crawlFromCurrentTab(startPageNum);
+    const res = await crawlFromCurrentTab(startPageNum, pingReply.pages ?? 10);
     if (res.verification) return handleVerification();
     if (res.navigated) {
       return;

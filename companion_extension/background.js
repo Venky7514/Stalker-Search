@@ -116,6 +116,9 @@
         if (message.action === "bridge_ping" && response.ok && text.trim() === "stalker_pong") {
           scan.verified = true;
           await api.storage.session.set({ [key]: scan });
+          const pages = Number(response.headers?.get("X-Stalker-Pages"));
+          return { ok: true, status: response.status, text,
+            pages: Number.isInteger(pages) && pages >= 1 && pages <= 10 ? pages : 10 };
         }
         return { ok: response.ok, status: response.status, text };
       } catch (_) { return { ok: false, status: 0, text: "" }; }
