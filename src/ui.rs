@@ -2079,10 +2079,12 @@ const INDEX_HTML: &str = r#"<!DOCTYPE html>
       }
 
       form.addEventListener('reset', () => {
+        clearReport();
         identityAlert.classList.remove('visible');
         emailScopeManuallySet = false;
         setTimeout(() => {
           updatePhoneHint();
+          updatePrecautionText();
           document.querySelectorAll('input, select, textarea').forEach((el) => {
             el.classList.remove('user-invalid-fallback');
             syncAria(el);
@@ -2148,6 +2150,8 @@ const INDEX_HTML: &str = r#"<!DOCTYPE html>
         }
 
         isScanningNow = true;
+        purgeBtn.disabled = true;
+        document.getElementById('reset-btn').disabled = true;
         submitBtn.disabled = true;
         stopBtn.hidden = false;
         stopBtn.disabled = false;
@@ -2231,6 +2235,8 @@ const INDEX_HTML: &str = r#"<!DOCTYPE html>
           identityAlert.classList.add('visible');
         } finally {
           isScanningNow = false;
+          purgeBtn.disabled = false;
+          document.getElementById('reset-btn').disabled = false;
           if (statusPoller) clearInterval(statusPoller);
           verifyAlert.classList.remove('active');
           submitBtn.disabled = false;

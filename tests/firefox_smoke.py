@@ -55,7 +55,15 @@ def check_report_cleanup(driver, wait):
     assert not js(visible)
     assert not js("return document.getElementById('results-section').textContent.includes('Fixture')")
     print('PASS: failed scan removes the previous report')
+    js("runFixture(sample)")
+    wait.until(lambda _: js(visible))
+    js("document.getElementById('table-filter-input').value='fixture'; document.getElementById('purge-btn').click()")
+    wait.until(lambda _: js("return document.getElementById('purge-btn').textContent==='Cleared'"))
+    assert not js(visible)
+    assert not js("return /fixture/i.test(document.getElementById('results-section').textContent)")
+    assert not js("return document.getElementById('table-filter-input').value")
     js("window.fetch=window.originalFetch; delete window.sample; delete window.fixture; delete window.runFixture")
+    print('PASS: cache clearing removes hidden data, manual queries and filters')
 
 
 def main():
