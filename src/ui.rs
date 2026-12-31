@@ -1386,7 +1386,7 @@ const INDEX_HTML: &str = r#"<!DOCTYPE html>
     <h2 id="pair-title">Pair Firefox for Google scans</h2>
     <p id="pair-info"></p>
     <ol>
-      <li><a href="https://addons.mozilla.org/en-US/firefox/addon/stalker-search-companion/" target="_blank" rel="noopener noreferrer">Get Companion 1.4.6</a> in Firefox. If this opens in another browser, copy the link into Firefox.</li>
+      <li><a href="https://addons.mozilla.org/en-US/firefox/addon/stalker-search-companion/" target="_blank" rel="noopener noreferrer">Get Companion 1.4.7</a> in Firefox. If this opens in another browser, copy the link into Firefox.</li>
       <li>Generate and copy your private code below. Keep it private.</li>
       <li>In Firefox, open Extensions → Stalker Search Companion. Check the port (<strong id="pair-port"></strong>), paste the code and select <strong>Save code</strong>.</li>
     </ol>
