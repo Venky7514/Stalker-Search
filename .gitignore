@@ -1,6 +1,5 @@
 /target
 /release
-Cargo.lock
 *.env
 .env*
 stalker-search.toml
