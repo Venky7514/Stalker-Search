@@ -143,3 +143,17 @@ pub fn pairing_key() -> anyhow::Result<String> {
     );
     Ok(key)
 }
+
+/// Bind the popup challenge to this port and keep it distinct from scan credentials.
+pub fn pairing_proof(challenge: &str, port: u16) -> Option<String> {
+    let key = pairing_key().ok()?;
+    let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, key.as_bytes());
+    let message = format!("stalker-pair-v1:{port}:{challenge}");
+    Some(
+        ring::hmac::sign(&key, message.as_bytes())
+            .as_ref()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect(),
+    )
+}

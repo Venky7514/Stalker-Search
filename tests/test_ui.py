@@ -1,5 +1,6 @@
 """Local HTTP regression checks. Run cargo build, then python -m unittest discover -s tests."""
 import concurrent.futures
+import hmac
 import http.client
 import http.server
 import json
@@ -100,6 +101,16 @@ class UiServerTests(unittest.TestCase):
             self.assertEqual(status, 200)
             original = json.loads(body)['code']
             self.assertRegex(original, r'^[0-9a-f]{64}$')
+            challenge = 'c' * 64
+            check = {'X-Stalker-Companion': '1', 'X-Stalker-Challenge': challenge}
+            status, proof = self.request('GET', '/api/session', headers=check)
+            self.assertEqual(status, 200)
+            self.assertNotIn(original, proof)
+            expected = hmac.digest(original.encode(),
+                                   f'stalker-pair-v1:{self.port}:{challenge}'.encode(), 'sha256').hex()
+            self.assertEqual(json.loads(proof)['pairingProof'], expected)
+            self.assertEqual(self.request('GET', '/api/session', headers={
+                **check, 'X-Stalker-Challenge': 'invalid'})[0], 403)
             self.assertEqual(key.read_text(), original)
             self.stop_server()
             self.start_server(env)
@@ -111,6 +122,8 @@ class UiServerTests(unittest.TestCase):
             status, body = self.request('POST', '/api/pair', 'replace', headers)
             self.assertEqual(status, 200)
             self.assertNotEqual(key.read_text(), original)
+            _, proof = self.request('GET', '/api/session', headers=check)
+            self.assertNotEqual(json.loads(proof)['pairingProof'], expected)
             self.assertEqual(key.read_text(), json.loads(body)['code'])
             self.stop_server()
 

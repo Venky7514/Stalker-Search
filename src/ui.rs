@@ -180,7 +180,15 @@ pub async fn run_ui_server(port: u16, auto_open: bool) -> Result<()> {
                 return;
             }
             if session_request {
-                let body = serde_json::json!({"token": session_token}).to_string();
+                let mut session = serde_json::json!({"token": session_token});
+                if let Some(challenge) = crate::security::header(&raw_req, "X-Stalker-Challenge") {
+                    if challenge.len() != 64 || !challenge.bytes().all(|b| b.is_ascii_hexdigit()) {
+                        let _ = socket.write_all(crate::security::FORBIDDEN.as_bytes()).await;
+                        return;
+                    }
+                    session["pairingProof"] = serde_json::json!(crate::security::pairing_proof(challenge, port));
+                }
+                let body = session.to_string();
                 let response = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{}", body.len(), body);
                 let _ = socket.write_all(response.as_bytes()).await;
                 return;

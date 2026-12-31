@@ -171,6 +171,17 @@ def main():
                        d.find_element('id', 'dashboard-port').get_attribute('value') == str(port))
             assert driver.find_element('id', 'dashboard').get_attribute('href') == f'http://127.0.0.1:{port}/'
             print('PASS: popup found the custom port and dashboard link')
+            def submit_code(value):
+                driver.find_element('id', 'code').send_keys(value)
+                driver.find_element('css selector', '#pair button').click()
+                wait.until(lambda d: d.find_element('id', 'code').get_attribute('value') == '')
+            submit_code(key)
+            assert 'Code saved' in driver.find_element('id', 'paired').text
+            submit_code(('1' if key[0] == '0' else '0') + key[1:])
+            assert 'does not match' in driver.find_element('id', 'status-text').text
+            driver.refresh()
+            wait.until(lambda d: 'Paired on port' in d.find_element('id', 'status-text').text)
+            print('PASS: popup verified the correct code and rejected a wrong code without replacing it')
             driver.close()
             driver.switch_to.window(dashboard)
             check_report_cleanup(driver, wait)
