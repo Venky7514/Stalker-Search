@@ -3,7 +3,7 @@
   const api = typeof browser !== "undefined" ? browser : chrome;
   if (!api || !api.runtime || !api.runtime.onMessage) return;
 
-  const uiOrigins = new Set(["http://127.0.0.1:7878"]);
+  let dashboardPort = 7878;
   const bridgeUrls = {
     bridge_ping: "http://127.0.0.1:60067/stalker_ping",
     bridge_status: "http://127.0.0.1:60067/stalker_status",
@@ -16,25 +16,32 @@
     catch (_) { return false; }
   }
 
-  async function reportCompanionHeartbeat() {
-    const incognitoAllowed = await queryIncognitoAllowed();
-    await Promise.all([...uiOrigins].map(async (origin) => {
-      try {
-        const response = await fetch(`${origin}/api/session`, {
-          headers: { "X-Stalker-Companion": "1" },
-        });
-        if (!response.ok) return;
-        const { token } = await response.json();
-        await fetch(`${origin}/api/companion_heartbeat`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Stalker-Token": token },
-          body: JSON.stringify({ incognito_allowed: incognitoAllowed }),
-        });
-      } catch (_) {}
-    }));
+  async function reportCompanionHeartbeat(port = dashboardPort) {
+    const origin = `http://127.0.0.1:${port}`;
+    try {
+      const response = await fetch(`${origin}/api/session`, {
+        redirect: "error",
+        headers: { "X-Stalker-Companion": "1" },
+      });
+      if (!response.ok) return false;
+      const { token } = await response.json();
+      if (!/^[a-f0-9]{64}$/.test(token)) return false;
+      const heartbeat = await fetch(`${origin}/api/companion_heartbeat`, {
+        method: "POST", redirect: "error",
+        headers: { "Content-Type": "application/json", "X-Stalker-Token": token },
+        body: JSON.stringify({ incognito_allowed: await queryIncognitoAllowed() }),
+      });
+      return heartbeat.ok;
+    } catch (_) { return false; }
   }
-  reportCompanionHeartbeat();
-  setInterval(reportCompanionHeartbeat, 2000);
+
+  async function refreshHeartbeat() {
+    const { dashboardPort: saved } = await api.storage.local.get("dashboardPort");
+    if (Number.isInteger(saved) && saved > 0 && saved <= 65535) dashboardPort = saved;
+    await reportCompanionHeartbeat();
+  }
+  refreshHeartbeat().catch(() => {});
+  setInterval(refreshHeartbeat, 2000);
 
   function searchUrl(raw) {
     try {
@@ -82,9 +89,13 @@
       try {
         const dashboard = new URL(sender.url);
         if (dashboard.protocol !== "http:" || dashboard.hostname !== "127.0.0.1") return denied();
-        uiOrigins.add(dashboard.origin);
+        const port = Number(dashboard.port || 80);
+        if (!await reportCompanionHeartbeat(port)) return denied();
+        if (port !== dashboardPort) {
+          dashboardPort = port;
+          await api.storage.local.set({ dashboardPort: port });
+        }
       } catch (_) { return denied(); }
-      await reportCompanionHeartbeat();
       return { installed: true, incognitoAllowed: await queryIncognitoAllowed() };
     }
 

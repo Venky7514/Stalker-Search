@@ -1380,7 +1380,7 @@ const INDEX_HTML: &str = r#"<!DOCTYPE html>
     <ol>
       <li><a href="https://addons.mozilla.org/en-US/firefox/addon/stalker-search-companion/" target="_blank" rel="noopener noreferrer">Get Companion 1.4.6</a> in Firefox. If this opens in another browser, copy the link into Firefox.</li>
       <li>Generate and copy your private code below. Keep it private.</li>
-      <li>In Firefox, open Extensions → Stalker Search Companion. Paste the code and select <strong>Save code</strong>.</li>
+      <li>In Firefox, open Extensions → Stalker Search Companion. Check the port (<strong id="pair-port"></strong>), paste the code and select <strong>Save code</strong>.</li>
     </ol>
     <div id="pair-result" hidden>
       <textarea id="pair-code" aria-label="Private pairing code" rows="2" readonly autocomplete="off" spellcheck="false"></textarea>
@@ -1726,6 +1726,7 @@ const INDEX_HTML: &str = r#"<!DOCTYPE html>
     (function () {
       let hasKey = __HAS_PAIRING_KEY__;
       const pairing = id => document.getElementById('pair-' + id);
+      pairing('port').textContent = location.port || '80';
       const dialog = pairing('dialog');
       const generate = pairing('generate');
       const code = pairing('code');

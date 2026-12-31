@@ -4,7 +4,6 @@ Uses a fresh browser profile and a local HTTPS fixture proxy. No Google requests
 are forwarded to the internet. Requires Firefox, OpenSSL, and a WebDriver driver.
 """
 import os
-import shutil
 import queue
 import socket
 import socketserver
@@ -17,6 +16,7 @@ from pathlib import Path
 
 from selenium import webdriver
 from selenium.webdriver.firefox.options import Options
+from selenium.webdriver.firefox.service import Service
 from selenium.webdriver.support.ui import WebDriverWait
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -133,9 +133,7 @@ def main():
         subprocess.run([str(ROOT/'target/debug/stalker-search'), 'pair'], env=env,
                        check=True, stdout=subprocess.DEVNULL)
         key = (temporary/'companion.key').read_text()
-        addon_dir = shutil.copytree(ROOT/'companion_extension', temporary/'addon')
-        background = addon_dir/'background.js'
-        background.write_text("browser.storage.local.set({pairingKey: '" + key + "'});\n" + background.read_text())
+        addon_dir = ROOT/'companion_extension'
         ui = subprocess.Popen([str(ROOT/'target/debug/stalker-search'), 'ui', '--no-open', '--port', str(port)], env=env,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         cli = None
@@ -150,7 +148,7 @@ def main():
                 options.set_preference(f'network.proxy.{protocol}_port', proxy.server_address[1])
             options.set_preference('network.proxy.no_proxies_on', 'localhost,127.0.0.1')
             options.set_preference('datareporting.healthreport.uploadEnabled', False)
-            driver = webdriver.Firefox(options=options)
+            driver = webdriver.Firefox(options=options, service=Service(service_args=["--allow-system-access"]))
             addon = driver.install_addon(str(addon_dir), temporary=True)
             driver.get(f'http://127.0.0.1:{port}/')
             dashboard = driver.current_window_handle
@@ -160,6 +158,21 @@ def main():
             assert status['companion_connected']
             print('PASS: authenticated heartbeat on custom UI port', flush=True)
 
+            driver.switch_to.new_window('tab')
+            with driver.context(driver.CONTEXT_CHROME):
+                driver.execute_script("""
+                  const policy = WebExtensionPolicy.getByID(arguments[0]);
+                  const uri = Services.io.newURI(policy.getURL('popup.html'));
+                  gBrowser.selectedBrowser.loadURI(uri, {
+                    triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal()
+                  });
+                """, addon)
+            wait.until(lambda d: d.find_elements('id', 'dashboard-port') and
+                       d.find_element('id', 'dashboard-port').get_attribute('value') == str(port))
+            assert driver.find_element('id', 'dashboard').get_attribute('href') == f'http://127.0.0.1:{port}/'
+            print('PASS: popup found the custom port and dashboard link')
+            driver.close()
+            driver.switch_to.window(dashboard)
             check_report_cleanup(driver, wait)
             cli = subprocess.Popen([str(ROOT/'target/debug/stalker-search'), 'scan', '--name',
                                     'Synthetic Test Person', '--pages', '3', '--listen', '--listen-timeout', '120'], env=env,

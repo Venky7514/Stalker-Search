@@ -29,19 +29,21 @@ test('dashboard clears companion and private permission after runtime disconnect
 
 test('heartbeat discovers a session token and supports the dashboard custom port', async () => {
   const requests = [];
+  const ports = {};
   let messageHandler;
   let poll;
   const background = fs.readFileSync(path.join(__dirname, '../companion_extension/background.js'), 'utf8');
   const context = {
     URL,
     browser: {
+      storage: { local: { get: async () => ports, set: async values => Object.assign(ports, values) } },
       runtime: { onMessage: { addListener: fn => { messageHandler = fn; } } },
       extension: { isAllowedIncognitoAccess: async () => true },
       tabs: { onRemoved: { addListener() {} } },
     },
     fetch: async (url, options) => {
       requests.push({ url, options });
-      return { ok: true, json: async () => ({ token: 'session-token' }) };
+      return { ok: true, json: async () => ({ token: 'a'.repeat(64) }) };
     },
     setInterval: fn => { poll = fn; },
   };
@@ -49,10 +51,11 @@ test('heartbeat discovers a session token and supports the dashboard custom port
   await new Promise(setImmediate);
   await messageHandler({ action: 'check_incognito_access' }, { url: 'http://127.0.0.1:40152/' });
   await poll();
+  assert.equal(ports.dashboardPort, 40152);
   const session = requests.find(r => r.url === 'http://127.0.0.1:40152/api/session');
   assert.equal(session.options.headers['X-Stalker-Companion'], '1');
   const heartbeat = requests.find(r => r.url === 'http://127.0.0.1:40152/api/companion_heartbeat');
-  assert.equal(heartbeat.options.headers['X-Stalker-Token'], 'session-token');
+  assert.equal(heartbeat.options.headers['X-Stalker-Token'], 'a'.repeat(64));
 });
 
 function backgroundHarness(storage = {}) {
