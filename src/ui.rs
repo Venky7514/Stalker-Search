@@ -280,15 +280,18 @@ pub async fn run_ui_server(port: u16, auto_open: bool) -> Result<()> {
                 );
                 let _ = socket.write_all(resp.as_bytes()).await;
             } else if first_line.starts_with("POST /api/clean") {
-                let removed = QueryCache::purge_disk();
-                let json = serde_json::json!({
-                    "ok": true,
-                    "purged_disk_cache": removed,
-                    "message": "Local cache cleared."
-                })
-                .to_string();
+                let (status, body) = match QueryCache::purge_disk() {
+                    Ok(removed) => ("200 OK", serde_json::json!({
+                        "ok": true, "purged_disk_cache": removed, "message": "Local cache cleared."
+                    })),
+                    Err(_) => ("500 Internal Server Error", serde_json::json!({
+                        "ok": false, "purged_disk_cache": false,
+                        "message": "Could not clear the disk cache. Check folder permissions and try again."
+                    })),
+                };
+                let json = body.to_string();
                 let resp = format!(
-                    "HTTP/1.1 200 OK\r\n\
+                    "HTTP/1.1 {status}\r\n\
                      Content-Type: application/json\r\n\
                      Cache-Control: no-store\r\n\
                      Connection: close\r\n\
@@ -2093,18 +2096,27 @@ const INDEX_HTML: &str = r#"<!DOCTYPE html>
       });
 
       purgeBtn.addEventListener('click', async () => {
+        form.reset();
+        purgeBtn.disabled = true;
+        submitBtn.disabled = true;
+        purgeBtn.textContent = 'Clearing…';
         try {
           const resp = await apiFetch('/api/clean', { method: 'POST' });
           const data = await resp.json();
-          form.reset();
-          resultsSection.hidden = true;
-          currentReportData = null;
-          announcer.textContent = data.message || 'Cache cleared.';
+          if (!resp.ok || !data.ok) throw new Error();
+          announcer.textContent = data.message;
           purgeBtn.textContent = 'Cleared';
           setTimeout(() => {
-            purgeBtn.textContent = 'Clear Cache';
+            if (purgeBtn.textContent === 'Cleared') purgeBtn.textContent = 'Clear Cache';
           }, 2000);
-        } catch (_) {}
+        } catch {
+          purgeBtn.textContent = 'Clear Cache';
+          identityAlert.textContent = 'Report cleared from this page. Could not confirm disk cleanup. Check the app and folder permissions, then try again.';
+          identityAlert.classList.add('visible');
+        } finally {
+          purgeBtn.disabled = false;
+          submitBtn.disabled = false;
+        }
       });
 
       form.addEventListener('submit', async (e) => {

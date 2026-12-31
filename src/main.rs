@@ -249,7 +249,8 @@ async fn run() -> Result<()> {
         }
         Commands::Pair => crate::security::pair()?,
         Commands::Clean => {
-            let removed = QueryCache::purge_disk();
+            let removed = QueryCache::purge_disk()
+                .map_err(|e| anyhow::anyhow!("Could not clear the disk cache: {e}"))?;
             if removed {
                 println!(
                     "{} Purged all local cached search queries from disk.",

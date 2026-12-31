@@ -56,6 +56,34 @@ class UiServerTests(unittest.TestCase):
         finally:
             connection.close()
 
+    @unittest.skipIf(os.name == 'nt', 'Uses a temporary Unix home folder')
+    def test_cleanup_distinguishes_missing_removed_and_failed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.stop_server()
+            env = dict(os.environ, HOME=folder, STALKER_SEARCH_CONFIG=str(Path(folder) / 'config.toml'))
+            self.start_server(env)
+            cache = Path(folder) / '.stalker-search' / 'query_cache.json'
+            code, body = self.request('POST', '/api/clean')
+            self.assertEqual(code, 200)
+            self.assertFalse(json.loads(body)['purged_disk_cache'])
+            cache.parent.mkdir(exist_ok=True)
+            cache.write_text('{}')
+            code, body = self.request('POST', '/api/clean')
+            self.assertEqual(code, 200)
+            self.assertTrue(json.loads(body)['purged_disk_cache'])
+            self.assertFalse(cache.exists())
+            cache.mkdir()  # remove_file must fail even as root
+            code, body = self.request('POST', '/api/clean')
+            self.assertEqual(code, 500)
+            self.assertFalse(json.loads(body)['ok'])
+            self.assertNotIn(folder, body)
+            result = subprocess.run([self.server.args[0], 'clean'], env=env,
+                                    capture_output=True, text=True, timeout=3)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('Could not clear', result.stderr)
+            self.assertTrue(cache.is_dir())
+            self.stop_server()
+
     def test_pairing_requires_dashboard_and_explicit_replacement(self):
         with tempfile.TemporaryDirectory() as folder:
             self.stop_server()

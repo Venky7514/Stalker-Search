@@ -11,13 +11,14 @@ impl QueryCache {
         Some(base.join(".stalker-search").join("query_cache.json"))
     }
 
-    pub fn purge_disk() -> bool {
-        if let Some(path) = Self::cache_path() {
-            if path.exists() {
-                return fs::remove_file(path).is_ok();
-            }
+    pub fn purge_disk() -> std::io::Result<bool> {
+        let path = Self::cache_path()
+            .ok_or_else(|| std::io::Error::other("Cannot locate the cache folder"))?;
+        match fs::remove_file(path) {
+            Ok(()) => Ok(true),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+            Err(e) => Err(e),
         }
-        false
     }
 
     pub fn get(&self, key: &str) -> Option<Vec<RawSearchResult>> {

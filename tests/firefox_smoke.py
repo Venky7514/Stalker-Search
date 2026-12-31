@@ -62,6 +62,16 @@ def check_report_cleanup(driver, wait):
     assert not js(visible)
     assert not js("return /fixture/i.test(document.getElementById('results-section').textContent)")
     assert not js("return document.getElementById('table-filter-input').value")
+    js("""
+      runFixture(sample);
+      window.fetch = () => Promise.resolve(new Response('{"ok":false}', {status:500}));
+    """)
+    wait.until(lambda _: js(visible))
+    js("document.getElementById('purge-btn').click()")
+    wait.until(lambda _: js("return document.querySelector('.identity-alert.visible')?.textContent.includes('disk cleanup')"))
+    assert not js(visible)
+    assert js("return document.getElementById('purge-btn').textContent === 'Clear Cache'")
+    print('PASS: disk error clears local report without claiming successful deletion')
     js("window.fetch=window.originalFetch; delete window.sample; delete window.fixture; delete window.runFixture")
     print('PASS: cache clearing removes hidden data, manual queries and filters')
 
